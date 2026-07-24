@@ -51,9 +51,16 @@ function App() {
       <SettingsProvider>
         <QueueProvider>
           <LibraryProvider>
-            <div className="flex h-screen w-screen bg-background text-foreground">
+            <div className="relative flex h-screen w-screen bg-background text-foreground overflow-hidden">
+              {/* Animated background orbs */}
+              <div className="fixed inset-0 overflow-hidden pointer-events-none">
+                <div className="absolute -top-40 -right-40 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-float" />
+                <div className="absolute top-1/2 -left-40 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl animate-float delay-200" style={{ animationDelay: "2s" }} />
+                <div className="absolute -bottom-40 right-1/4 w-96 h-96 bg-violet-500/20 rounded-full blur-3xl animate-float delay-400" style={{ animationDelay: "4s" }} />
+              </div>
+
               <Sidebar currentPage={page} onNavigate={setPage} onOpenFolder={openFolder} />
-              <main className="flex-1 overflow-hidden">
+              <main className="relative z-10 flex-1 overflow-hidden">
                 {page === "home" && <Home onNavigateDownloads={() => setPage("downloads")} />}
                 {page === "downloads" && <Downloads />}
                 {page === "library" && <Library />}
