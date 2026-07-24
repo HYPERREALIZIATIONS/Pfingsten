@@ -2,8 +2,10 @@ use super::*;
 use anyhow::{Context, Result};
 use reqwest::Client;
 use serde_json::Value;
+use std::fs;
 use std::path::PathBuf;
-use tokio::fs;
+use std::sync::Arc;
+use tokio::fs as tokio_fs;
 use tokio::process::Command;
 use zip::ZipArchive;
 use tar::Archive;
@@ -52,7 +54,7 @@ impl ToolchainManager {
         }
 
         let version_file = tool_dir.join("version.txt");
-        let current_version = fs::read_to_string(&version_file).await.ok();
+        let current_version = fs::read_to_string(&version_file).ok();
 
         let latest = self.fetch_latest_version(repo).await?;
         if current_version.as_deref() == Some(&latest) && binary_path.exists() {
@@ -60,7 +62,7 @@ impl ToolchainManager {
         }
 
         self.download_tool(repo, &latest, &tool_dir, &binary_path).await?;
-        fs::write(version_file, latest).await?;
+        fs::write(version_file, latest)?;
         Ok(binary_path)
     }
 
@@ -108,31 +110,31 @@ impl ToolchainManager {
                 let mut file = archive.by_index(i)?;
                 let outpath = dest_dir.join(file.mangled_name());
                 if file.name().ends_with('/') {
-                    fs::create_dir_all(&outpath).await?;
+                    std::fs::create_dir_all(&outpath)?;
                 } else {
                     if let Some(p) = outpath.parent() {
-                        fs::create_dir_all(p).await?;
+                        std::fs::create_dir_all(p)?;
                     }
-                    let mut out = fs::File::create(&outpath).await?;
-                    tokio::io::copy(&mut file, &mut out).await?;
+                    let mut out = std::fs::File::create(&outpath)?;
+                    std::io::copy(&mut file, &mut out)?;
                 }
             }
         } else {
             let cursor = std::io::Cursor::new(bytes);
             let mut archive = Archive::new(cursor);
-            archive.unpack(dest_dir).await?;
+            archive.unpack(dest_dir)?;
         }
 
         if cfg!(target_os = "windows") {
-            let _ = fs::rename(dest_dir.join(format!("{}.exe", repo)), binary_path).await;
+            let _ = tokio_fs::rename(dest_dir.join(format!("{}.exe", repo)), binary_path).await;
         }
 
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mut perms = fs::metadata(binary_path).await?.permissions();
+            let mut perms = tokio_fs::metadata(binary_path).await?.permissions();
             perms.set_mode(0o755);
-            fs::set_permissions(binary_path, perms).await?;
+            tokio_fs::set_permissions(binary_path, perms).await?;
         }
 
         Ok(())

@@ -3,7 +3,6 @@ use anyhow::{Context, Result};
 use std::path::PathBuf;
 use std::process::Stdio;
 use tokio::process::Command;
-use tokio_util::codec::{BytesCodec, FramedRead};
 
 pub async fn fetch_json(yt_dlp: &PathBuf, url: &str) -> Result<serde_json::Value> {
     let output = Command::new(yt_dlp)
@@ -65,10 +64,4 @@ pub async fn build_download_command(
 
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     Ok(cmd)
-}
-
-pub async fn stream_progress(
-    mut child: tokio::process::Child,
-) -> Result<tokio::process::Child> {
-    Ok(child)
 }

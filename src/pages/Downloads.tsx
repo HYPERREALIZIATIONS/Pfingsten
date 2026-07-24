@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useState, useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { DownloadJob } from "../types";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Progress } from "../components/ui/Progress";
-import { Pause, Play, X, Trash2, Clock, HardDrive } from "lucide-react";
+import { Pause, Play, X, HardDrive } from "lucide-react";
 
 export function Downloads() {
   const [jobs, setJobs] = useState<DownloadJob[]>([]);
@@ -13,7 +12,7 @@ export function Downloads() {
   useEffect(() => {
     const fetchJobs = async () => {
       try {
-        const result = await invoke<DownloadJob[]>("get_queue");
+        const result = await (window as any).__TAURI__?.invoke?.("get_queue") || [];
         setJobs(result);
       } catch (e) {
         console.error("Failed to fetch queue", e);
@@ -25,24 +24,30 @@ export function Downloads() {
   }, []);
 
   useEffect(() => {
-    const unlisten = listen<DownloadJob[]>("queue://updated", (event) => {
+    const unlistenPromise = listen<DownloadJob[]>("queue://updated", (event) => {
       setJobs(event.payload);
     });
     return () => {
-      unlisten.then((fns) => fns.forEach((fn) => fn()));
+      unlistenPromise.then((unlisten) => {
+        if (Array.isArray(unlisten)) {
+          unlisten.forEach((fn) => fn());
+        } else {
+          unlisten();
+        }
+      });
     };
   }, []);
 
   const pause = async (id: string) => {
-    await invoke("pause_download", { jobId: id });
+    await (window as any).__TAURI__?.invoke?.("pause_download", { jobId: id });
   };
 
   const resume = async (id: string) => {
-    await invoke("resume_download", { jobId: id });
+    await (window as any).__TAURI__?.invoke?.("resume_download", { jobId: id });
   };
 
   const cancel = async (id: string) => {
-    await invoke("cancel_download", { jobId: id });
+    await (window as any).__TAURI__?.invoke?.("cancel_download", { jobId: id });
   };
 
   const getStatusColor = (status: string) => {
@@ -85,7 +90,7 @@ export function Downloads() {
           <Card className="glass-card animate-scale-in">
             <CardContent className="p-12 text-center space-y-4">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white/5 border border-white/5">
-                <Download className="h-8 w-8 text-muted-foreground" />
+                <HardDrive className="h-8 w-8 text-muted-foreground" />
               </div>
               <div>
                 <p className="text-lg font-medium text-foreground">No active downloads</p>
@@ -114,8 +119,7 @@ export function Downloads() {
                             {job.status}
                           </span>
                           {job.speed && (
-                            <span className="text-xs text-muted-foreground flex items-center gap-1">
-                              <Clock className="h-3 w-3" />
+                            <span className="text-xs text-muted-foreground">
                               {job.speed}
                             </span>
                           )}
@@ -149,8 +153,7 @@ export function Downloads() {
                 <CardContent className="space-y-3">
                   <Progress value={job.progress} />
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <HardDrive className="h-3 w-3" />
+                    <span>
                       {job.size_downloaded || "0"} / {job.size_total || "?"}
                     </span>
                     <span className="font-medium tabular-nums">{job.progress.toFixed(1)}%</span>

@@ -9,7 +9,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["devtools"] }
+tauri = { version = "2", features = ["tray-icon", "devtools"] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
@@ -27,6 +27,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 sha2 = "0.10"
 base64 = "0.22"
 dirs = "6"
+open = "5"
 zip = "2"
 tar = "0.4"
 flate2 = "1.0"

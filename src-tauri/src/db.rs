@@ -1,18 +1,18 @@
 use anyhow::Result;
 use rusqlite::{Connection, OptionalExtension, Params};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::State;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DbPool {
-    pub conn: Mutex<Connection>,
+    pub conn: Arc<Mutex<Connection>>,
 }
 
 impl DbPool {
     pub fn new(path: &std::path::Path) -> Result<Self> {
         let conn = Connection::open(path)?;
         let pool = Self {
-            conn: Mutex::new(conn),
+            conn: Arc::new(Mutex::new(conn)),
         };
         pool.migrate()?;
         Ok(pool)
@@ -74,25 +74,34 @@ impl DbPool {
         Ok(())
     }
 
-    pub fn query_one<T, P, F>(&self, sql: &str, params: P, f: F) -> Result<Option<T>>
+    pub fn query_one<T, P, F>(&self, sql: &str, params: P, mut f: F) -> Result<Option<T>>
     where
         P: Params,
-        F: FnOnce(&rusqlite::Row) -> rusqlite::Result<T>,
+        F: FnMut(&rusqlite::Row) -> rusqlite::Result<T>,
     {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(sql)?;
-        Ok(stmt.query_row(params, f).optional()?)
+        let mut rows = stmt.query(params)?;
+        if let Some(row) = rows.next()? {
+            Ok(Some(f(row)?))
+        } else {
+            Ok(None)
+        }
     }
 
-    pub fn query_all<T, P, F>(&self, sql: &str, params: P, f: F) -> Result<Vec<T>>
+    pub fn query_all<T, P, F>(&self, sql: &str, params: P, mut f: F) -> Result<Vec<T>>
     where
         P: Params,
-        F: FnOnce(&rusqlite::Row) -> rusqlite::Result<T>,
+        F: FnMut(&rusqlite::Row) -> rusqlite::Result<T>,
     {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(sql)?;
-        let iter = stmt.query_map(params, f)?;
-        Ok(iter.collect::<rusqlite::Result<Vec<_>>>()?)
+        let mut rows = stmt.query(params)?;
+        let mut results = Vec::new();
+        while let Some(row) = rows.next()? {
+            results.push(f(row)?);
+        }
+        Ok(results)
     }
 
     pub fn execute(&self, sql: &str, params: impl rusqlite::Params) -> Result<usize> {

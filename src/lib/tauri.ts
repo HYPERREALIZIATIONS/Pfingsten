@@ -1,4 +1,3 @@
-import { open } from "@tauri-apps/plugin-shell";
 import { invoke } from "@tauri-apps/api/core";
 
 export async function openFolder(path: string) {

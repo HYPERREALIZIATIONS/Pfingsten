@@ -1,6 +1,22 @@
-use crate::models::AppSettings;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppSettings {
+    pub output_dir: Option<String>,
+    pub default_quality: String,
+    pub default_format: String,
+    pub concurrent_downloads: u32,
+    pub speed_limit: Option<String>,
+    pub theme: String,
+    pub language: String,
+    pub proxy: Option<String>,
+    pub cookies_path: Option<String>,
+    pub embed_thumbnail: bool,
+    pub auto_convert_subtitles: bool,
+    pub auto_start: bool,
+    pub minimize_to_tray: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolchainInfo {

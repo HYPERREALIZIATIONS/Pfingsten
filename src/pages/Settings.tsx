@@ -4,7 +4,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
 import { Label } from "../components/ui/Label";
-import { Settings as SettingsIcon, Download, Wand2, Tool, Shield } from "lucide-react";
+import { Settings as SettingsIcon, Wand2, Wrench, Sparkles, Check } from "lucide-react";
 
 export function SettingsPage() {
   const { settings, updateSettings } = useSettingsStore();
@@ -16,48 +16,9 @@ export function SettingsPage() {
     setTimeout(() => setSaved(false), 2000);
   };
 
-  const settingsSections = [
-    {
-      id: "general",
-      title: "General",
-      description: "App preferences and behavior",
-      icon: SettingsIcon,
-      color: "purple",
-    },
-    {
-      id: "downloads",
-      title: "Downloads",
-      description: "Default download options",
-      icon: Download,
-      color: "indigo",
-    },
-    {
-      id: "postprocess",
-      title: "Post-Processing",
-      description: "Automatic processing rules",
-      icon: Wand2,
-      color: "violet",
-    },
-    {
-      id: "ai",
-      title: "AI Providers",
-      description: "Configure AI services",
-      icon: Sparkles,
-      color: "pink",
-    },
-    {
-      id: "tools",
-      title: "Tools",
-      description: "Manage bundled tools",
-      icon: Tool,
-      color: "blue",
-    },
-  ];
-
   return (
     <div className="flex h-full flex-col overflow-auto p-8">
       <div className="mx-auto w-full max-w-3xl space-y-6">
-        {/* Header */}
         <div className="flex items-center justify-between animate-fade-in">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
@@ -75,9 +36,7 @@ export function SettingsPage() {
           </Button>
         </div>
 
-        {/* Settings sections */}
         <div className="space-y-4">
-          {/* General */}
           <Card className="glass-card animate-slide-up" style={{ animationDelay: "50ms" }}>
             <CardHeader>
               <div className="flex items-center gap-3">
@@ -140,7 +99,6 @@ export function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* Post-Processing */}
           <Card className="glass-card animate-slide-up" style={{ animationDelay: "150ms" }}>
             <CardHeader>
               <div className="flex items-center gap-3">
@@ -175,7 +133,6 @@ export function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* AI Providers */}
           <Card className="glass-card animate-slide-up" style={{ animationDelay: "250ms" }}>
             <CardHeader>
               <div className="flex items-center gap-3">
@@ -219,12 +176,11 @@ export function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* Tools */}
           <Card className="glass-card animate-slide-up" style={{ animationDelay: "350ms" }}>
             <CardHeader>
               <div className="flex items-center gap-3">
                 <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20">
-                  <Tool className="h-5 w-5 text-blue-400" />
+                  <Wrench className="h-5 w-5 text-blue-400" />
                 </div>
                 <div>
                   <CardTitle>Tools</CardTitle>

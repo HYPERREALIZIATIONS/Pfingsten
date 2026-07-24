@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { HistoryEntry } from "../types";
 import { useLibraryStore } from "../stores/library";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
+import { Card, CardContent } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Search, Grid3x3, List, FolderOpen, Trash2, Edit3, Play } from "lucide-react";
@@ -35,13 +33,10 @@ export function Library() {
 
   return (
     <div className="flex h-full flex-col overflow-auto p-8">
-      <div className="mx-auto w-full max-w-6xl space-y-6">
-        <div className="flex items-center justify-between animate-fade-in">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Library</h1>
-            <p className="text-muted-foreground mt-1">Browse and manage your downloads</p>
-          </div>
-          <div className="flex items-center gap-3">
+      <div className="mx-auto w-full max-w-5xl space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-bold tracking-tight">Library</h1>
+          <div className="flex gap-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input

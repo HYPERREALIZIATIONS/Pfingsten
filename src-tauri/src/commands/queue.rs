@@ -1,15 +1,19 @@
-use super::*;
 use crate::services::queue_manager::QueueManager;
+use crate::DbPool;
+use crate::models::download::{DownloadJob, HistoryEntry};
+use std::sync::Arc;
 use tauri::State;
 
+#[tauri::command]
 pub async fn get_queue(
     queue: State<'_, Arc<QueueManager>>,
 ) -> Result<Vec<DownloadJob>, String> {
     queue.get_active_jobs().await.map_err(|e| e.to_string())
 }
 
+#[tauri::command]
 pub async fn get_history(
-    pool: State<'_, DbPool>,
+    pool: State<'_, Arc<DbPool>>,
 ) -> Result<Vec<HistoryEntry>, String> {
     pool.query_all(
         "SELECT id, url, title, status, output_path, size, duration, created_at FROM history ORDER BY created_at DESC LIMIT 500",

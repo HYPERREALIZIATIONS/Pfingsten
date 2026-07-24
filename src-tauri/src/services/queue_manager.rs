@@ -1,23 +1,15 @@
 use super::*;
-use crate::services::ytdlp;
+use crate::models::download::{DownloadJob, HistoryEntry};
+use crate::DbPool;
+use crate::services::toolchain::ToolchainManager;
+use anyhow::{Context, Result};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter};
+use tauri::{async_runtime::spawn, AppHandle, Emitter, Manager};
+use tokio::io::AsyncBufReadExt;
 
-#[derive(Debug, Clone)]
-pub struct DownloadRequest {
-    pub id: String,
-    pub url: String,
-    pub output_template: String,
-    pub format_id: Option<String>,
-    pub quality: Option<String>,
-    pub audio_only: bool,
-    pub subtitles: bool,
-    pub subtitle_langs: Option<String>,
-    pub cookies: Option<std::path::PathBuf>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum JobStatus {
     Queued,
     Downloading,
@@ -42,53 +34,64 @@ impl JobStatus {
     }
 }
 
-#[derive(Debug)]
-pub struct DownloadJob {
-    pub request: DownloadRequest,
-    pub status: JobStatus,
-    pub progress: f64,
-    pub speed: Option<String>,
-    pub eta: Option<String>,
-    pub size_total: Option<String>,
-    pub size_downloaded: Option<String>,
-    pub error: Option<String>,
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct DownloadRequest {
+    pub id: String,
+    pub url: String,
+    pub output_template: String,
+    pub format_id: Option<String>,
+    pub quality: Option<String>,
+    pub audio_only: bool,
+    pub subtitles: bool,
+    pub subtitle_langs: Option<String>,
+    pub cookies: Option<PathBuf>,
 }
 
 pub struct QueueManager {
     app: AppHandle,
-    jobs: std::sync::Mutex<HashMap<String, DownloadJob>>,
-    concurrency: std::sync::Mutex<u32>,
-    active: std::sync::Mutex<u32>,
+    jobs: Arc<tokio::sync::Mutex<HashMap<String, DownloadJob>>>,
+    concurrency: Arc<tokio::sync::Mutex<u32>>,
+    active: Arc<tokio::sync::Mutex<u32>>,
 }
 
 impl QueueManager {
-    pub fn new(app: AppHandle, _pool: DbPool) -> Self {
+    pub fn new(app: AppHandle, _pool: Arc<DbPool>) -> Self {
         Self {
             app,
-            jobs: std::sync::Mutex::new(HashMap::new()),
-            concurrency: std::sync::Mutex::new(2),
-            active: std::sync::Mutex::new(0),
+            jobs: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
+            concurrency: Arc::new(tokio::sync::Mutex::new(2)),
+            active: Arc::new(tokio::sync::Mutex::new(0)),
         }
     }
 
     pub async fn add_job(
         &self,
         request: DownloadRequest,
-        pool: DbPool,
-        toolchain: Arc<crate::services::toolchain::ToolchainManager>,
+        pool: Arc<DbPool>,
+        toolchain: Arc<ToolchainManager>,
     ) -> Result<String> {
         let job = DownloadJob {
-            request: request.clone(),
-            status: JobStatus::Queued,
+            id: request.id.clone(),
+            url: request.url.clone(),
+            title: None,
+            status: JobStatus::Queued.as_str().to_string(),
             progress: 0.0,
             speed: None,
             eta: None,
             size_total: None,
             size_downloaded: None,
+            output_path: None,
+            format_id: request.format_id.clone(),
+            quality: request.quality.clone(),
+            audio_only: request.audio_only,
+            thumbnail_path: None,
+            subtitles_path: None,
             error: None,
+            created_at: String::new(),
+            updated_at: String::new(),
         };
 
-        self.jobs.lock().unwrap().insert(request.id.clone(), job);
+        self.jobs.lock().await.insert(request.id.clone(), job);
         self.emit_queue_updated().await;
 
         let job_id = request.id.clone();
@@ -97,13 +100,13 @@ impl QueueManager {
         let concurrency = self.concurrency.clone();
         let active = self.active.clone();
 
-        tauri::async_runtime::spawn(async move {
+        spawn(async move {
             let job_id = job_id.clone();
             let mut retries = 0;
             loop {
                 {
-                    let active_count = *active.lock().unwrap();
-                    let max_concurrent = *concurrency.lock().unwrap();
+                    let active_count = *active.lock().await;
+                    let max_concurrent = *concurrency.lock().await;
                     if active_count < max_concurrent {
                         break;
                     }
@@ -116,21 +119,21 @@ impl QueueManager {
             }
 
             let job_opt = {
-                let mut jobs_map = jobs.lock().unwrap();
-                jobs_map.get_mut(&job_id).map(|j| {
-                    j.status = JobStatus::Downloading;
-                });
+                let mut jobs_map = jobs.lock().await;
+                if let Some(j) = jobs_map.get_mut(&job_id) {
+                    j.status = JobStatus::Downloading.as_str().to_string();
+                }
                 jobs_map.get(&job_id).cloned()
             };
 
-            if let Some(job) = job_opt {
+            if let Some(mut job) = job_opt {
                 {
-                    let mut a = active.lock().unwrap();
+                    let mut a = active.lock().await;
                     *a += 1;
                 }
-                Self::run_job(app.clone(), job, pool, toolchain).await;
+                Self::run_job(app.clone(), &mut job, pool, toolchain).await;
                 {
-                    let mut a = active.lock().unwrap();
+                    let mut a = active.lock().await;
                     *a -= 1;
                 }
             }
@@ -141,36 +144,36 @@ impl QueueManager {
 
     async fn run_job(
         app: AppHandle,
-        mut job: DownloadJob,
-        pool: DbPool,
-        toolchain: Arc<crate::services::toolchain::ToolchainManager>,
+        job: &mut DownloadJob,
+        pool: Arc<DbPool>,
+        toolchain: Arc<ToolchainManager>,
     ) {
         let yt_dlp = match toolchain.get_yt_dlp().await {
             Ok(p) => p,
             Err(e) => {
-                job.status = JobStatus::Failed;
+                job.status = JobStatus::Failed.as_str().to_string();
                 job.error = Some(format!("Toolchain error: {}", e));
                 Self::update_job(&app, job).await;
                 return;
             }
         };
 
-        let mut cmd = match ytdlp::build_download_command(
+        let mut cmd = match crate::services::ytdlp::build_download_command(
             &yt_dlp,
-            &job.request.url,
-            &job.request.output_template,
-            job.request.format_id.as_deref(),
-            job.request.quality.as_deref(),
-            job.request.audio_only,
-            job.request.subtitles,
-            job.request.subtitle_langs.as_deref(),
-            job.request.cookies.as_ref(),
+            &job.url,
+            "%(title)s.%(ext)s",
+            job.format_id.as_deref(),
+            job.quality.as_deref(),
+            job.audio_only,
+            false,
+            None,
+            None,
         )
         .await
         {
             Ok(c) => c,
             Err(e) => {
-                job.status = JobStatus::Failed;
+                job.status = JobStatus::Failed.as_str().to_string();
                 job.error = Some(format!("Command build error: {}", e));
                 Self::update_job(&app, job).await;
                 return;
@@ -180,7 +183,7 @@ impl QueueManager {
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                job.status = JobStatus::Failed;
+                job.status = JobStatus::Failed.as_str().to_string();
                 job.error = Some(format!("Spawn error: {}", e));
                 Self::update_job(&app, job).await;
                 return;
@@ -190,7 +193,7 @@ impl QueueManager {
         let stderr = match child.stderr.take() {
             Some(s) => s,
             None => {
-                job.status = JobStatus::Failed;
+                job.status = JobStatus::Failed.as_str().to_string();
                 job.error = Some("No stderr".to_string());
                 Self::update_job(&app, job).await;
                 return;
@@ -202,8 +205,8 @@ impl QueueManager {
 
         loop {
             tokio::select! {
-                line = lines.next_line() => {
-                    match line {
+                line_result = async { lines.next_line() } => {
+                    match line_result.await {
                         Ok(Some(l)) => {
                             if let Some((key, value)) = Self::parse_progress_line(&l) {
                                 match key.as_str() {
@@ -218,7 +221,7 @@ impl QueueManager {
                                     "downloaded_bytes" => job.size_downloaded = Some(value),
                                     _ => {}
                                 }
-                                Self::update_job(&app, job.clone()).await;
+                                Self::update_job(&app, job).await;
                             }
                         }
                         Ok(None) => break,
@@ -228,19 +231,19 @@ impl QueueManager {
                 status = child.wait() => {
                     match status {
                         Ok(s) if s.success() => {
-                            job.status = JobStatus::Processing;
+                            job.status = JobStatus::Processing.as_str().to_string();
                             job.progress = 100.0;
-                            Self::update_job(&app, job.clone()).await;
+                            Self::update_job(&app, job).await;
                         }
                         Ok(_) => {
-                            job.status = JobStatus::Failed;
+                            job.status = JobStatus::Failed.as_str().to_string();
                             job.error = Some("Download failed".to_string());
-                            Self::update_job(&app, job.clone()).await;
+                            Self::update_job(&app, job).await;
                         }
                         Err(e) => {
-                            job.status = JobStatus::Failed;
+                            job.status = JobStatus::Failed.as_str().to_string();
                             job.error = Some(format!("Process error: {}", e));
-                            Self::update_job(&app, job.clone()).await;
+                            Self::update_job(&app, job).await;
                         }
                     }
                     break;
@@ -249,32 +252,18 @@ impl QueueManager {
         }
     }
 
-    async fn update_job(app: &AppHandle, mut job: DownloadJob) {
-        job.request = {
-            let jobs_map = app.state::<QueueManager>().jobs.lock().unwrap();
-            if let Some(j) = jobs_map.get(&job.request.id) {
-                j.request.clone()
-            } else {
-                job.request.clone()
-            }
+    async fn update_job(app: &AppHandle, job: &DownloadJob) {
+        let queue_state = app.state::<QueueManager>();
+        let jobs_map = queue_state.jobs.lock().await;
+        let status = if let Some(j) = jobs_map.get(&job.id) {
+            j.status.clone()
+        } else {
+            job.status.clone()
         };
-
-        let jobs_map = app.state::<QueueManager>().jobs.lock().unwrap();
-        if let Some(j) = jobs_map.get(&job.request.id) {
-            job.status = j.status.clone();
-        }
         drop(jobs_map);
-
-        let _ = app.emit("queue://updated", crate::models::HistoryEntry {
-            id: job.request.id.clone(),
-            url: job.request.url.clone(),
-            title: None,
-            status: job.status.as_str().to_string(),
-            output_path: None,
-            size: None,
-            duration: None,
-            created_at: String::new(),
-        });
+        let mut updated = job.clone();
+        updated.status = status;
+        let _ = app.emit("queue://updated", updated);
     }
 
     async fn emit_queue_updated(&self) {
@@ -296,34 +285,34 @@ impl QueueManager {
     }
 
     pub async fn pause_job(&self, job_id: &str) -> Result<()> {
-        let mut jobs = self.jobs.lock().unwrap();
+        let mut jobs = self.jobs.lock().await;
         if let Some(job) = jobs.get_mut(job_id) {
-            job.status = JobStatus::Paused;
+            job.status = JobStatus::Paused.as_str().to_string();
         }
         self.emit_queue_updated().await;
         Ok(())
     }
 
     pub async fn resume_job(&self, job_id: &str) -> Result<()> {
-        let mut jobs = self.jobs.lock().unwrap();
+        let mut jobs = self.jobs.lock().await;
         if let Some(job) = jobs.get_mut(job_id) {
-            job.status = JobStatus::Queued;
+            job.status = JobStatus::Queued.as_str().to_string();
         }
         self.emit_queue_updated().await;
         Ok(())
     }
 
     pub async fn cancel_job(&self, job_id: &str) -> Result<()> {
-        let mut jobs = self.jobs.lock().unwrap();
+        let mut jobs = self.jobs.lock().await;
         if let Some(job) = jobs.get_mut(job_id) {
-            job.status = JobStatus::Cancelled;
+            job.status = JobStatus::Cancelled.as_str().to_string();
         }
         self.emit_queue_updated().await;
         Ok(())
     }
 
     pub async fn get_active_jobs(&self) -> Result<Vec<DownloadJob>> {
-        let jobs = self.jobs.lock().unwrap();
+        let jobs = self.jobs.lock().await;
         Ok(jobs.values().cloned().collect())
     }
 }

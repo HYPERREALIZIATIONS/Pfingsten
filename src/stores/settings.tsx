@@ -23,7 +23,7 @@ const defaultSettings: AppSettings = {
   minimize_to_tray: true,
 };
 
-export const useSettingsStore = create<SettingsState>((set, get) => ({
+export const useSettingsStore = create<SettingsState>((set) => ({
   settings: defaultSettings,
   updateSettings: (updates) =>
     set((state) => ({
@@ -41,3 +41,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
   },
 }));
+
+export function SettingsProvider({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}

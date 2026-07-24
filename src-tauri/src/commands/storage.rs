@@ -1,8 +1,11 @@
-use super::*;
+use crate::DbPool;
+use crate::models::download::HistoryEntry;
+use std::sync::Arc;
 use tauri::State;
 
+#[tauri::command]
 pub async fn get_library(
-    pool: State<'_, DbPool>,
+    pool: State<'_, Arc<DbPool>>,
 ) -> Result<Vec<HistoryEntry>, String> {
     pool.query_all(
         "SELECT id, url, title, status, output_path, size, duration, created_at FROM history ORDER BY created_at DESC",
@@ -23,15 +26,17 @@ pub async fn get_library(
     .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
 pub async fn open_containing_folder(
     path: String,
 ) -> Result<(), String> {
-    tauri_plugin_shell::open(&path, None).map_err(|e| e.to_string())
+    open::that(path).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
 pub async fn delete_download(
     id: String,
-    pool: State<'_, DbPool>,
+    pool: State<'_, Arc<DbPool>>,
 ) -> Result<(), String> {
     let entry: Option<HistoryEntry> = pool.query_one(
         "SELECT id, url, title, status, output_path, size, duration, created_at FROM history WHERE id = ?1",
@@ -64,10 +69,11 @@ pub async fn delete_download(
     Ok(())
 }
 
+#[tauri::command]
 pub async fn rename_download(
     id: String,
     new_name: String,
-    pool: State<'_, DbPool>,
+    pool: State<'_, Arc<DbPool>>,
 ) -> Result<(), String> {
     let entry: Option<HistoryEntry> = pool.query_one(
         "SELECT id, url, title, status, output_path, size, duration, created_at FROM history WHERE id = ?1",

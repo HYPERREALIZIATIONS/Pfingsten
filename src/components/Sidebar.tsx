@@ -18,7 +18,6 @@ const navItems = [
 export function Sidebar({ currentPage, onNavigate, onOpenFolder }: SidebarProps) {
   return (
     <aside className="relative z-20 flex w-64 flex-col border-r border-white/5 bg-white/[0.02] backdrop-blur-xl">
-      {/* Logo */}
       <div className="flex h-16 items-center gap-3 px-5 border-b border-white/5">
         <div className="relative">
           <div className="absolute inset-0 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl blur-sm opacity-75" />
@@ -36,7 +35,6 @@ export function Sidebar({ currentPage, onNavigate, onOpenFolder }: SidebarProps)
         </div>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 space-y-1 p-3">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -65,7 +63,6 @@ export function Sidebar({ currentPage, onNavigate, onOpenFolder }: SidebarProps)
         })}
       </nav>
 
-      {/* Bottom section */}
       <div className="p-3 border-t border-white/5">
         <button
           onClick={() => onOpenFolder?.("")}

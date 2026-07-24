@@ -11,8 +11,7 @@ use db::DbPool;
 use services::queue_manager::QueueManager;
 use services::toolchain::ToolchainManager;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
-pub fn run() {
+fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
@@ -32,13 +31,13 @@ pub fn run() {
                 app_data_dir.join("pfingsten.db")
             };
             std::fs::create_dir_all(db_path.parent().unwrap()).ok();
-            let pool = DbPool::new(&db_path)?;
-            app.manage(pool);
+            let pool = Arc::new(DbPool::new(&db_path)?);
+            app.manage(pool.clone());
 
             let toolchain = ToolchainManager::new(app_data_dir.clone(), portable);
             app.manage(Arc::new(toolchain));
 
-            let queue = QueueManager::new(app.handle(), pool.clone());
+            let queue = QueueManager::new(app.handle().clone(), pool);
             app.manage(Arc::new(queue));
 
             Ok(())

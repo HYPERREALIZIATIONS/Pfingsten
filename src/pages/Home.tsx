@@ -3,9 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/Card";
-import { Progress } from "../components/ui/Progress";
 import { Select } from "../components/ui/Select";
-import { VideoMetadata, FormatInfo } from "../types";
+import { VideoMetadata } from "../types";
 import { invoke } from "@tauri-apps/api/core";
 import { Sparkles, Link2, Download, Film, Music, Wand2 } from "lucide-react";
 
@@ -99,7 +98,6 @@ export function Home({ onNavigateDownloads }: HomeProps) {
   return (
     <div className="flex h-full flex-col overflow-auto p-8">
       <div className="mx-auto w-full max-w-3xl space-y-8">
-        {/* Hero Section */}
         <div className="text-center space-y-4 animate-fade-in">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 text-xs font-medium">
             <Sparkles className="h-3.5 w-3.5" />
@@ -116,7 +114,6 @@ export function Home({ onNavigateDownloads }: HomeProps) {
           </p>
         </div>
 
-        {/* URL Input Card */}
         <Card className="glass-card animate-slide-up" style={{ animationDelay: "100ms" }}>
           <CardContent className="p-6 space-y-4">
             <div className="flex gap-3">
@@ -145,7 +142,6 @@ export function Home({ onNavigateDownloads }: HomeProps) {
               </Button>
             </div>
 
-            {/* Supported sites badges */}
             <div className="flex flex-wrap gap-2">
               {["YouTube", "TikTok", "Instagram", "Facebook", "Bilibili", "Twitter/X"].map((site) => (
                 <span key={site} className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 text-[11px] font-medium text-muted-foreground">

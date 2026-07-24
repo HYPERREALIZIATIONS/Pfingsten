@@ -7,21 +7,10 @@
     "core:window:default",
     "core:window:allow-start-dragging",
     "shell:allow-open",
-    "shell:allow-open-path",
-    "dialog:allow-open",
-    "dialog:allow-save",
-    "dialog:allow-message",
+    "shell:allow-spawn",
+    "dialog:default",
     "notification:default",
-    "notification:allow-send",
-    "clipboard-manager:allow-read",
-    "clipboard-manager:allow-write",
-    "fs:allow-read-file",
-    "fs:allow-write-file",
-    "fs:allow-read-dir",
-    "fs:allow-create-dir",
-    "fs:allow-remove",
-    "fs:allow-rename",
-    "fs:allow-exists",
-    "fs:allow-meta"
+    "clipboard-manager:default",
+    "fs:default"
   ]
 }

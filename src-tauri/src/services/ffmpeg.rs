@@ -94,7 +94,7 @@ pub async fn convert(
     ffmpeg: &PathBuf,
     input: &str,
     output: &str,
-    format: &str,
+    _format: &str,
     video_codec: Option<&str>,
     audio_codec: Option<&str>,
     quality: Option<&str>,
