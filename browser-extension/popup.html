@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body { width: 320px; padding: 16px; font-family: system-ui, sans-serif; }
+      button { width: 100%; padding: 10px; margin-top: 8px; border: none; border-radius: 6px; background: #000; color: #fff; cursor: pointer; font-size: 14px; }
+      button:hover { background: #333; }
+      .url { font-size: 12px; color: #666; margin-top: 8px; word-break: break-all; }
+      .status { font-size: 12px; margin-top: 8px; color: #22c55e; }
+    </style>
+  </head>
+  <body>
+    <h3 style="margin: 0 0 8px 0; font-size: 16px;">Pfingsten</h3>
+    <button id="send">Send to Pfingsten</button>
+    <button id="copy">Copy URL</button>
+    <div id="status" class="status"></div>
+    <div id="url" class="url"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>
