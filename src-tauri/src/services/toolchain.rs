@@ -12,13 +12,18 @@ use tar::Archive;
 pub struct ToolchainManager {
     app_data_dir: PathBuf,
     toolchain_dir: PathBuf,
+    portable: bool,
 }
 
 impl ToolchainManager {
-    pub fn new(app_data_dir: PathBuf) -> Self {
-        let toolchain_dir = app_data_dir.join("tools");
+    pub fn new(app_data_dir: PathBuf, portable: bool) -> Self {
+        let toolchain_dir = if portable {
+            app_data_dir.join("..").join("tools")
+        } else {
+            app_data_dir.join("tools")
+        };
         std::fs::create_dir_all(&toolchain_dir).ok();
-        Self { app_data_dir, toolchain_dir }
+        Self { app_data_dir, toolchain_dir, portable }
     }
 
     pub async fn get_yt_dlp(&self) -> Result<PathBuf> {

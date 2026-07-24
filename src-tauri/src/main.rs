@@ -22,11 +22,20 @@ pub fn run() {
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&app_data_dir)?;
-            let db_path = app_data_dir.join("pfingsten.db");
+
+            let portable = std::env::var("PORTABLE").ok().as_deref() == Some("1")
+                || app_data_dir.join("portable").exists();
+
+            let db_path = if portable {
+                app_data_dir.join("..").join("pfingsten.db")
+            } else {
+                app_data_dir.join("pfingsten.db")
+            };
+            std::fs::create_dir_all(db_path.parent().unwrap()).ok();
             let pool = DbPool::new(&db_path)?;
             app.manage(pool);
 
-            let toolchain = ToolchainManager::new(app_data_dir.clone());
+            let toolchain = ToolchainManager::new(app_data_dir.clone(), portable);
             app.manage(Arc::new(toolchain));
 
             let queue = QueueManager::new(app.handle(), pool.clone());
